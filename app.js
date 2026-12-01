@@ -886,13 +886,13 @@ function tick() {
     $("timerTarget").textContent = paused
       ? `en pause · +${formatFriendly(state.activeSession.plannedMinutes)} dépassé`
       : `+${formatFriendly(Math.max(1, Math.round(overtime / 60000)))} au-delà du prévu`;
-    $("timerRing").style.setProperty("--timer-progress", "100%");
+    $("timerRing").style.setProperty("--timer-progress", "0%");
   } else {
     $("timerDisplay").textContent = formatTimer(remaining);
     $("timerTarget").textContent = paused ? `en pause · sur ${plannedLabel}` : `sur ${plannedLabel}`;
     $("timerRing").style.setProperty(
       "--timer-progress",
-      `${Math.min(100, target ? (elapsed / target) * 100 : 0)}%`
+      `${Math.min(100, Math.max(0, target ? (remaining / target) * 100 : 0))}%`
     );
     $("timerMessage").textContent = "Le chrono continue tant que tu ne clôtures pas la session.";
   }
