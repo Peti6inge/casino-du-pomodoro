@@ -1295,6 +1295,47 @@ a:focus-visible {
   gap: 9px;
 }
 
+.sound-controls {
+  display: grid;
+  gap: 14px;
+}
+
+.sound-control {
+  padding: 14px;
+  background: #f8f5fb;
+  border-radius: 15px;
+}
+
+.sound-control-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.sound-control-head strong {
+  font-size: 0.9rem;
+}
+
+.sound-volume-label {
+  color: var(--purple-dark);
+  font-size: 0.82rem;
+  font-weight: 900;
+}
+
+.sound-control-row {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 10px;
+  align-items: center;
+}
+
+input[type="range"] {
+  width: 100%;
+  accent-color: var(--purple);
+}
+
 .file-label {
   display: inline-flex;
   cursor: pointer;

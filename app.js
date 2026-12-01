@@ -4,6 +4,14 @@ const Logic = window.CasinoLogic;
 const SESSION_WARNING_LEAD_MS = 2 * 60000;
 const STORAGE_KEY = "casino-du-pomodoro:v2";
 const STATE_VERSION = 3;
+const DEFAULT_SOUND_SETTINGS = {
+  warningVolume: 0.75,
+  endVolume: 0.75,
+};
+const ALERT_SOUNDS = {
+  warning: "assets/sounds/warning-2min.mp3",
+  end: "assets/sounds/session-end.mp3",
+};
 const DEFAULT_SETTINGS = {
   minSession: 15,
   maxSession: 40,
@@ -56,6 +64,10 @@ let uiMessage = "";
 let wheelSpinning = false;
 let linkedFileHandle = null;
 let fileWriteQueue = Promise.resolve();
+const alertAudio = {
+  warning: null,
+  end: null,
+};
 
 const Wheel = window.CasinoWheel;
 
@@ -75,6 +87,23 @@ function makeId(name = "activité") {
 
 function normalizeSettings(settings) {
   return { ...DEFAULT_SETTINGS, ...(settings || {}) };
+}
+
+function normalizeVolume(value, fallback = 0.75) {
+  const raw = Number(value);
+  if (!Number.isFinite(raw)) return fallback;
+  const unit = raw > 1 ? raw / 100 : raw;
+  return Math.min(1, Math.max(0, unit));
+}
+
+function normalizeSoundSettings(soundSettings) {
+  return {
+    warningVolume: normalizeVolume(
+      soundSettings?.warningVolume,
+      DEFAULT_SOUND_SETTINGS.warningVolume
+    ),
+    endVolume: normalizeVolume(soundSettings?.endVolume, DEFAULT_SOUND_SETTINGS.endVolume),
+  };
 }
 
 function normalizeActivities(activities, fallback = DEFAULT_ACTIVITIES) {
@@ -125,6 +154,7 @@ function defaultState() {
     activeDraw: null,
     activeSession: null,
     lastOptionalActivityId: null,
+    soundSettings: { ...DEFAULT_SOUND_SETTINGS },
   };
 }
 
@@ -170,6 +200,7 @@ function normalizeState(candidate) {
     activeDraw: candidate.activeDraw || null,
     activeSession: candidate.activeSession || null,
     lastOptionalActivityId: candidate.lastOptionalActivityId || null,
+    soundSettings: normalizeSoundSettings(candidate.soundSettings),
   };
 }
 
@@ -855,12 +886,16 @@ function tick() {
   if (!paused && !state.activeSession.warningSent && elapsed >= warningAt && elapsed < target) {
     state.activeSession.warningSent = true;
     persistState();
-    notifyUser("Plus que deux minutes", "Ta mission touche bientôt à sa fin.");
+    notifyUser("Plus que deux minutes", "Ta mission touche bientôt à sa fin.", "warning");
   }
   if (!paused && !state.activeSession.endSent && elapsed >= target) {
     state.activeSession.endSent = true;
     persistState();
-    notifyUser("Temps prévu écoulé", "Tu peux clôturer maintenant, ou continuer à ton rythme.");
+    notifyUser(
+      "Temps prévu écoulé",
+      "Tu peux clôturer maintenant, ou continuer à ton rythme.",
+      "end"
+    );
     $("timerMessage").textContent =
       "Temps prévu dépassé : le chrono continue et chaque minute comptera à la clôture.";
   }
@@ -1020,8 +1055,36 @@ function showToast(message) {
   window.setTimeout(() => toast.remove(), 4200);
 }
 
-function notifyUser(title, body) {
+function getAlertAudio(kind) {
+  if (!ALERT_SOUNDS[kind]) return null;
+  if (!alertAudio[kind]) {
+    alertAudio[kind] = new Audio(ALERT_SOUNDS[kind]);
+    alertAudio[kind].preload = "auto";
+  }
+  return alertAudio[kind];
+}
+
+function playAlertSound(kind, volumeOverride) {
+  const audio = getAlertAudio(kind);
+  if (!audio) return;
+  const settings = normalizeSoundSettings(state.soundSettings);
+  const volume =
+    volumeOverride == null
+      ? kind === "warning"
+        ? settings.warningVolume
+        : settings.endVolume
+      : normalizeVolume(volumeOverride);
+  if (volume <= 0) return;
+  audio.volume = volume;
+  audio.currentTime = 0;
+  audio.play().catch((error) => {
+    console.warn("Lecture du son d’alerte impossible.", error);
+  });
+}
+
+function notifyUser(title, body, soundKind = null) {
   showToast(`${title} — ${body}`);
+  if (soundKind) playAlertSound(soundKind);
   if ("Notification" in window && Notification.permission === "granted") {
     try {
       new Notification(title, { body, tag: `casino-${title}` });
@@ -1086,6 +1149,25 @@ function celebrate() {
   }
 }
 
+function writeSoundForm() {
+  const settings = normalizeSoundSettings(state.soundSettings);
+  const warningPct = Math.round(settings.warningVolume * 100);
+  const endPct = Math.round(settings.endVolume * 100);
+  $("warningSoundVolume").value = String(warningPct);
+  $("endSoundVolume").value = String(endPct);
+  $("warningSoundValue").textContent = `${warningPct} %`;
+  $("endSoundValue").textContent = `${endPct} %`;
+}
+
+function persistSoundSettingsFromForm() {
+  state.soundSettings = normalizeSoundSettings({
+    warningVolume: Number($("warningSoundVolume").value) / 100,
+    endVolume: Number($("endSoundVolume").value) / 100,
+  });
+  writeSoundForm();
+  persistState();
+}
+
 function writeSettingsForm() {
   $("minSession").value = state.settings.minSession;
   $("maxSession").value = state.settings.maxSession;
@@ -1106,6 +1188,7 @@ function switchView(name) {
   });
   if (settings) {
     writeSettingsForm();
+    writeSoundForm();
     renderProfileTabs();
   }
   window.scrollTo({ top: 0, behavior: "smooth" });
@@ -1648,6 +1731,31 @@ function initEvents() {
     $("maxSession").min = Math.max(2, Number($("minSession").value) * 2);
   });
 
+  $("warningSoundVolume").addEventListener("input", () => {
+    $("warningSoundValue").textContent = `${$("warningSoundVolume").value} %`;
+    persistSoundSettingsFromForm();
+  });
+  $("endSoundVolume").addEventListener("input", () => {
+    $("endSoundValue").textContent = `${$("endSoundVolume").value} %`;
+    persistSoundSettingsFromForm();
+  });
+  $("btnTestWarningSound").addEventListener("click", () => {
+    const volume = Number($("warningSoundVolume").value) / 100;
+    if (volume <= 0) {
+      showToast("Augmente le volume pour entendre le test.");
+      return;
+    }
+    playAlertSound("warning", volume);
+  });
+  $("btnTestEndSound").addEventListener("click", () => {
+    const volume = Number($("endSoundVolume").value) / 100;
+    if (volume <= 0) {
+      showToast("Augmente le volume pour entendre le test.");
+      return;
+    }
+    playAlertSound("end", volume);
+  });
+
   document.addEventListener("click", (event) => {
     const button = event.target.closest("button");
     if (!button) return;
@@ -1726,6 +1834,7 @@ function initEvents() {
 function init() {
   ensureCurrentDay();
   writeSettingsForm();
+  writeSoundForm();
   if (Wheel) Wheel.mount();
   initEvents();
   renderAll();
