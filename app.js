@@ -68,6 +68,16 @@ const alertAudio = {
   warning: null,
   end: null,
 };
+const alertBuffers = {
+  warning: null,
+  end: null,
+};
+const alertTimerHandles = {
+  warning: null,
+  end: null,
+};
+let alertAudioContext = null;
+let alertAudioUnlocking = null;
 
 const Wheel = window.CasinoWheel;
 
@@ -257,6 +267,7 @@ function switchProfile(id) {
   state.activeProfileId = profile.id;
   bindActiveProfile();
   state.activeDraw = null;
+  clearSessionAlertTimers();
   state.activeSession = null;
   state.lastOptionalActivityId = null;
   state.lastActivityId = null;
@@ -277,6 +288,7 @@ function addProfile() {
   state.activeProfileId = profile.id;
   bindActiveProfile();
   state.activeDraw = null;
+  clearSessionAlertTimers();
   state.activeSession = null;
   state.lastOptionalActivityId = null;
   state.lastActivityId = null;
@@ -299,6 +311,7 @@ function deleteProfile(id) {
     state.activeProfileId = state.profiles[0].id;
     bindActiveProfile();
     state.activeDraw = null;
+    clearSessionAlertTimers();
     state.activeSession = null;
     state.lastOptionalActivityId = null;
     state.lastActivityId = null;
@@ -352,6 +365,7 @@ function ensureCurrentDay(now = new Date()) {
     state.activeSession &&
     Logic.dateKey(new Date(state.activeSession.startedAt)) !== currentDay
   ) {
+    clearSessionAlertTimers();
     state.activeSession = null;
   }
   if (
@@ -800,6 +814,7 @@ function togglePause() {
   persistState();
   renderAll();
   tick();
+  scheduleSessionAlerts();
 }
 
 function startSession() {
@@ -809,6 +824,7 @@ function startSession() {
     requestDraw();
     return;
   }
+  unlockAlertAudio();
   state.activeSession = {
     ...state.activeDraw,
     startedAt: now.toISOString(),
@@ -821,9 +837,11 @@ function startSession() {
   setMessage("C’est parti ! La durée réelle sera enregistrée quand tu clôtureras.");
   renderAll();
   tick();
+  scheduleSessionAlerts();
 }
 
 function finishSession() {
+  clearSessionAlertTimers();
   const active = state.activeSession;
   if (!active) return;
   const activity = activityById(active.activityId);
@@ -897,10 +915,16 @@ function tick() {
     $("timerMessage").textContent = "Le chrono continue tant que tu ne clôtures pas la session.";
   }
 
-  if (!paused && !state.activeSession.warningSent && elapsed >= warningAt && elapsed < target) {
-    state.activeSession.warningSent = true;
-    persistState();
-    notifyUser("Plus que deux minutes", "Ta mission touche bientôt à sa fin.", "warning");
+  if (!paused && !state.activeSession.warningSent && elapsed >= warningAt) {
+    // Si on rattrape après la fin prévue (onglet endormi), on saute l’alerte -2 min.
+    if (elapsed < target) {
+      state.activeSession.warningSent = true;
+      persistState();
+      notifyUser("Plus que deux minutes", "Ta mission touche bientôt à sa fin.", "warning");
+    } else {
+      state.activeSession.warningSent = true;
+      persistState();
+    }
   }
   if (!paused && !state.activeSession.endSent && elapsed >= target) {
     state.activeSession.endSent = true;
@@ -912,6 +936,41 @@ function tick() {
     );
     $("timerMessage").textContent =
       "Temps prévu dépassé : le chrono continue et chaque minute comptera à la clôture.";
+  }
+}
+
+function clearSessionAlertTimers() {
+  for (const key of Object.keys(alertTimerHandles)) {
+    if (alertTimerHandles[key] != null) {
+      window.clearTimeout(alertTimerHandles[key]);
+      alertTimerHandles[key] = null;
+    }
+  }
+}
+
+function scheduleSessionAlerts() {
+  clearSessionAlertTimers();
+  const session = state.activeSession;
+  if (!session || session.pausedAt) return;
+
+  const elapsed = sessionElapsedMs(session);
+  const target = session.plannedMinutes * 60000;
+  const warningAt = Math.max(0, target - SESSION_WARNING_LEAD_MS);
+
+  const arm = (key, delayMs) => {
+    const wait = Math.max(0, delayMs);
+    alertTimerHandles[key] = window.setTimeout(() => {
+      alertTimerHandles[key] = null;
+      tick();
+      scheduleSessionAlerts();
+    }, wait);
+  };
+
+  if (!session.warningSent && elapsed < warningAt) {
+    arm("warning", warningAt - elapsed + 30);
+  }
+  if (!session.endSent && elapsed < target) {
+    arm("end", target - elapsed + 30);
   }
 }
 
@@ -1079,9 +1138,83 @@ function getAlertAudio(kind) {
   return alertAudio[kind];
 }
 
+function getAlertAudioContext() {
+  const Ctx = window.AudioContext || window.webkitAudioContext;
+  if (!Ctx) return null;
+  if (!alertAudioContext) alertAudioContext = new Ctx();
+  return alertAudioContext;
+}
+
+async function loadAlertBuffer(kind) {
+  if (!ALERT_SOUNDS[kind] || alertBuffers[kind]) return alertBuffers[kind];
+  const ctx = getAlertAudioContext();
+  if (!ctx) return null;
+  try {
+    const response = await fetch(ALERT_SOUNDS[kind]);
+    const bytes = await response.arrayBuffer();
+    alertBuffers[kind] = await ctx.decodeAudioData(bytes.slice(0));
+    return alertBuffers[kind];
+  } catch (error) {
+    console.warn("Décodage du son d’alerte impossible.", error);
+    return null;
+  }
+}
+
+function unlockAlertAudio() {
+  if (alertAudioUnlocking) return alertAudioUnlocking;
+  alertAudioUnlocking = (async () => {
+    const ctx = getAlertAudioContext();
+    if (ctx?.state === "suspended") {
+      try {
+        await ctx.resume();
+      } catch (error) {
+        console.warn("AudioContext non repris.", error);
+      }
+    }
+    await Promise.all(["warning", "end"].map((kind) => loadAlertBuffer(kind)));
+    // Débloque aussi HTMLAudio après un geste utilisateur (politique autoplay).
+    for (const kind of ["warning", "end"]) {
+      const audio = getAlertAudio(kind);
+      if (!audio) continue;
+      const wasMuted = audio.muted;
+      audio.muted = true;
+      try {
+        await audio.play();
+        audio.pause();
+        audio.currentTime = 0;
+      } catch {
+        /* ignore: le test son / démarrage réessaiera */
+      } finally {
+        audio.muted = wasMuted;
+      }
+    }
+  })().finally(() => {
+    alertAudioUnlocking = null;
+  });
+  return alertAudioUnlocking;
+}
+
+function playAlertSoundViaWebAudio(kind, volume) {
+  const ctx = getAlertAudioContext();
+  const buffer = alertBuffers[kind];
+  if (!ctx || !buffer || ctx.state !== "running") return false;
+  try {
+    const source = ctx.createBufferSource();
+    const gain = ctx.createGain();
+    source.buffer = buffer;
+    gain.gain.value = volume;
+    source.connect(gain);
+    gain.connect(ctx.destination);
+    source.start(0);
+    return true;
+  } catch (error) {
+    console.warn("Lecture Web Audio impossible.", error);
+    return false;
+  }
+}
+
 function playAlertSound(kind, volumeOverride) {
-  const audio = getAlertAudio(kind);
-  if (!audio) return;
+  if (!ALERT_SOUNDS[kind]) return;
   const settings = normalizeSoundSettings(state.soundSettings);
   const volume =
     volumeOverride == null
@@ -1090,19 +1223,38 @@ function playAlertSound(kind, volumeOverride) {
         : settings.endVolume
       : normalizeVolume(volumeOverride);
   if (volume <= 0) return;
+
+  // Son généré par la page (Web Audio / HTMLAudio), pas par la notification OS.
+  if (playAlertSoundViaWebAudio(kind, volume)) return;
+
+  const audio = getAlertAudio(kind);
+  if (!audio) return;
   audio.volume = volume;
   audio.currentTime = 0;
-  audio.play().catch((error) => {
-    console.warn("Lecture du son d’alerte impossible.", error);
-  });
+  const playPromise = audio.play();
+  if (playPromise) {
+    playPromise.catch((error) => {
+      console.warn("Lecture du son d’alerte impossible.", error);
+      unlockAlertAudio().then(() => {
+        if (playAlertSoundViaWebAudio(kind, volume)) return;
+        audio.currentTime = 0;
+        audio.play().catch(() => {});
+      });
+    });
+  }
 }
 
 function notifyUser(title, body, soundKind = null) {
-  showToast(`${title} — ${body}`);
+  // Le son part toujours de l’app ; la notification OS n’est qu’un rappel visuel optionnel.
   if (soundKind) playAlertSound(soundKind);
+  showToast(`${title} — ${body}`);
   if ("Notification" in window && Notification.permission === "granted") {
     try {
-      new Notification(title, { body, tag: `casino-${title}` });
+      new Notification(title, {
+        body,
+        tag: `casino-${title}`,
+        silent: true,
+      });
     } catch (error) {
       console.warn("Notification indisponible.", error);
     }
@@ -1141,9 +1293,12 @@ function renderNotificationStatus() {
   if (card) card.hidden = hide;
   if (hide) return;
   const labels = {
-    denied: "Notifications bloquées : les alertes internes restent actives.",
-    default: "Active-les pour être prévenu deux minutes avant la fin.",
-    unsupported: "Notifications système indisponibles : les alertes internes restent actives.",
+    denied:
+      "Notifications bloquées : les sons d’alerte de la page restent actifs (plus fiables au premier plan).",
+    default:
+      "Optionnel : active-les pour un rappel visuel. Les sons sont joués par la page, pas par la notification.",
+    unsupported:
+      "Notifications système indisponibles : les sons d’alerte de la page restent actifs.",
   };
   $("notificationStatus").textContent = labels[permission] || labels.default;
   $("btnNotifications").disabled = permission === "unsupported";
@@ -1710,7 +1865,10 @@ function initEvents() {
   document.querySelectorAll("[data-view]").forEach((button) => {
     button.addEventListener("click", () => switchView(button.dataset.view));
   });
-  $("btnDraw").addEventListener("click", requestDraw);
+  $("btnDraw").addEventListener("click", () => {
+    unlockAlertAudio();
+    requestDraw();
+  });
   $("btnStart").addEventListener("click", startSession);
   $("btnPause").addEventListener("click", togglePause);
   $("btnValidate").addEventListener("click", finishSession);
@@ -1761,20 +1919,22 @@ function initEvents() {
     $("endSoundValue").textContent = `${$("endSoundVolume").value} %`;
     persistSoundSettingsFromForm();
   });
-  $("btnTestWarningSound").addEventListener("click", () => {
+  $("btnTestWarningSound").addEventListener("click", async () => {
     const volume = Number($("warningSoundVolume").value) / 100;
     if (volume <= 0) {
       showToast("Augmente le volume pour entendre le test.");
       return;
     }
+    await unlockAlertAudio();
     playAlertSound("warning", volume);
   });
-  $("btnTestEndSound").addEventListener("click", () => {
+  $("btnTestEndSound").addEventListener("click", async () => {
     const volume = Number($("endSoundVolume").value) / 100;
     if (volume <= 0) {
       showToast("Augmente le volume pour entendre le test.");
       return;
     }
+    await unlockAlertAudio();
     playAlertSound("end", volume);
   });
 
@@ -1847,9 +2007,15 @@ function initEvents() {
   });
   document.addEventListener("visibilitychange", () => {
     if (!document.hidden) {
+      unlockAlertAudio();
       tick();
+      scheduleSessionAlerts();
       renderAll();
     }
+  });
+  window.addEventListener("focus", () => {
+    tick();
+    scheduleSessionAlerts();
   });
 }
 
@@ -1862,7 +2028,10 @@ function init() {
   initEvents();
   renderAll();
   tick();
-  window.setInterval(tick, 1000);
+  scheduleSessionAlerts();
+  window.setInterval(() => {
+    tick();
+  }, 250);
 }
 
 init();

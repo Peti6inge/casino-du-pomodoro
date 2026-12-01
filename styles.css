@@ -526,14 +526,14 @@ a:focus-visible {
   height: 174px;
   margin: 0 auto;
   place-items: center;
+  /* from 0deg = 12 h : la part vide grandit dans le sens horaire depuis le haut */
   background: conic-gradient(
-    from -90deg,
+    from 0deg,
     rgba(255, 255, 255, 0.18) 0 calc(100% - var(--timer-progress, 100%)),
     var(--yellow) calc(100% - var(--timer-progress, 100%)) 100%
   );
   border-radius: 50%;
   box-shadow: 0 15px 30px rgba(47, 26, 105, 0.25);
-  transition: background 0.4s linear;
 }
 
 .timer-ring::before {
@@ -564,7 +564,7 @@ a:focus-visible {
 
 .timer-stage.is-paused .timer-ring {
   background: conic-gradient(
-    from -90deg,
+    from 0deg,
     rgba(255, 255, 255, 0.12) 0 calc(100% - var(--timer-progress, 100%)),
     rgba(255, 224, 123, 0.45) calc(100% - var(--timer-progress, 100%)) 100%
   );
@@ -581,7 +581,7 @@ a:focus-visible {
 
 .timer-stage.is-overtime .timer-ring {
   background: conic-gradient(
-    from -90deg,
+    from 0deg,
     rgba(255, 255, 255, 0.18) 0 calc(100% - var(--timer-progress, 0%)),
     #ff9ba8 calc(100% - var(--timer-progress, 0%)) 100%
   );
