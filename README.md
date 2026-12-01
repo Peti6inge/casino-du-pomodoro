@@ -44,7 +44,7 @@ Les notifications système nécessitent `localhost` ou HTTPS.
 - La durée maximale doit être au moins égale à deux fois la durée minimale.
 - Le chrono repose sur l’heure réelle et reprend après une actualisation.
 - La clôture reste manuelle : la durée réelle arrondie à la minute est souveraine, même avant ou après l’échéance prévue.
-- Une alerte interne, et si autorisé une notification système, est envoyée une minute avant la fin puis à l’échéance.
+- Une alerte interne, et si autorisé une notification système, est envoyée deux minutes avant la fin puis à l’échéance. Après l’heure prévue, le chrono affiche le dépassement et continue jusqu’à la clôture ; toute la durée réelle est enregistrée.
 
 Le temps ouvrable est recalculé avec le timestamp courant à chaque tirage. La pause restante est déduite et aucun tirage ne démarre pendant la pause ou après la fin de journée.
 

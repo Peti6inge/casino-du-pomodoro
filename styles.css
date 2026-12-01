@@ -566,6 +566,15 @@ a:focus-visible {
   opacity: 0.72;
 }
 
+.timer-stage.is-overtime .timer {
+  font-size: 2.2rem;
+  color: #ffe07b;
+}
+
+.timer-stage.is-overtime .timer-ring {
+  background: conic-gradient(#ff9ba8 var(--timer-progress, 100%), rgba(255, 255, 255, 0.18) 0);
+}
+
 #timerMessage {
   margin: 12px 0 0;
   color: rgba(255, 255, 255, 0.76);
