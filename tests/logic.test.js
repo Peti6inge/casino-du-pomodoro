@@ -164,6 +164,41 @@ test("choisit la catégorie obligatoire selon le ratio de temps restant", () => 
   assert.equal(requiredDraw.requiredProbability, 0.2);
 });
 
+test("annule la dernière activité obligatoire s'il reste une concurrente", () => {
+  const a = required("A", 20);
+  const b = required("B", 15);
+  const result = Logic.drawActivity({
+    activities: [a, b],
+    sessions: [],
+    settings,
+    lastActivityId: "A",
+    now: new Date(2026, 10, 19, 10, 0),
+    random: () => 0,
+  });
+  assert.equal(result.activity.id, "B");
+  const segments = Logic.activityWheelSegments({
+    activities: [a, b],
+    sessions: [],
+    settings,
+    lastActivityId: "A",
+    now: new Date(2026, 10, 19, 10, 0),
+  });
+  assert.deepEqual(segments.map((segment) => segment.activity.id), ["B"]);
+});
+
+test("conserve la dernière activité lorsqu'elle est seule éligible", () => {
+  const a = required("A", 20);
+  const result = Logic.drawActivity({
+    activities: [a],
+    sessions: [],
+    settings,
+    lastActivityId: "A",
+    now: new Date(2026, 10, 19, 10, 0),
+    random: () => 0,
+  });
+  assert.equal(result.activity.id, "A");
+});
+
 test("ne répète pas immédiatement une facultative si une autre est éligible", () => {
   const a = optional("A");
   const b = optional("B");

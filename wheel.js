@@ -156,9 +156,12 @@
     return `rgb(${color.r}, ${color.g}, ${color.b})`;
   }
 
-  function paintInner(group, segments) {
+  function paintInner(group, segments, { equalSlices = false } = {}) {
     group.replaceChildren();
-    innerLayout = layoutSegments(segments, (segment) => segment.activity.id);
+    const displayed = equalSlices && segments.length > 1
+      ? segments.map((segment) => ({ ...segment, probability: 1 / segments.length }))
+      : segments;
+    innerLayout = layoutSegments(displayed, (segment) => segment.activity.id);
     const solo = innerLayout.length === 1;
     innerLayout.forEach((segment) => {
       const shape = document.createElementNS("http://www.w3.org/2000/svg", isFullSweep(segment.start, segment.end) ? "circle" : "path");
@@ -241,9 +244,9 @@
     updateOuterLabels();
   }
 
-  function paint({ activitySegments, durationSegments, preserveRotation = false }) {
+  function paint({ activitySegments, durationSegments, preserveRotation = false, equalActivitySlices = false }) {
     if (!innerGroup || !outerGroup) return;
-    if (activitySegments.length) paintInner(innerGroup, activitySegments);
+    if (activitySegments.length) paintInner(innerGroup, activitySegments, { equalSlices: equalActivitySlices });
     else {
       innerGroup.replaceChildren();
       innerLayout = [];
@@ -371,9 +374,9 @@
     });
   }
 
-  function spin({ activitySegments, durationSegments, targetActivityId, targetMinutes }) {
+  function spin({ activitySegments, durationSegments, targetActivityId, targetMinutes, equalActivitySlices = false }) {
     return new Promise((resolve) => {
-      paintInner(innerGroup, activitySegments);
+      paintInner(innerGroup, activitySegments, { equalSlices: equalActivitySlices });
 
       const innerTarget = innerLayout.find((segment) => segment.key === targetActivityId);
       if (!innerTarget) {

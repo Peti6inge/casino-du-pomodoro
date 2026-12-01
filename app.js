@@ -154,6 +154,8 @@ function defaultState() {
     activeDraw: null,
     activeSession: null,
     lastOptionalActivityId: null,
+    lastActivityId: null,
+    equalWheelSlices: false,
     soundSettings: { ...DEFAULT_SOUND_SETTINGS },
   };
 }
@@ -200,6 +202,8 @@ function normalizeState(candidate) {
     activeDraw: candidate.activeDraw || null,
     activeSession: candidate.activeSession || null,
     lastOptionalActivityId: candidate.lastOptionalActivityId || null,
+    lastActivityId: candidate.lastActivityId || candidate.lastOptionalActivityId || null,
+    equalWheelSlices: Boolean(candidate.equalWheelSlices),
     soundSettings: normalizeSoundSettings(candidate.soundSettings),
   };
 }
@@ -255,6 +259,7 @@ function switchProfile(id) {
   state.activeDraw = null;
   state.activeSession = null;
   state.lastOptionalActivityId = null;
+  state.lastActivityId = null;
   persistState();
   writeSettingsForm();
   renderAll();
@@ -274,6 +279,7 @@ function addProfile() {
   state.activeDraw = null;
   state.activeSession = null;
   state.lastOptionalActivityId = null;
+  state.lastActivityId = null;
   persistState();
   writeSettingsForm();
   renderAll();
@@ -295,6 +301,7 @@ function deleteProfile(id) {
     state.activeDraw = null;
     state.activeSession = null;
     state.lastOptionalActivityId = null;
+    state.lastActivityId = null;
     writeSettingsForm();
   }
   persistState();
@@ -354,6 +361,7 @@ function ensureCurrentDay(now = new Date()) {
     state.activeDraw = null;
   }
   state.lastOptionalActivityId = null;
+  state.lastActivityId = null;
   persistState();
   uiMessage = "Nouvelle journée, nouveaux tirages : les compteurs repartent de zéro.";
   return true;
@@ -470,6 +478,7 @@ function wheelDrawParams(now = new Date()) {
     sessions: state.sessions,
     settings: state.settings,
     lastOptionalActivityId: state.lastOptionalActivityId,
+    lastActivityId: state.lastActivityId,
     now,
   };
 }
@@ -480,6 +489,7 @@ function refreshWheelFromState() {
     activitySegments: Logic.activityWheelSegments(wheelDrawParams()),
     durationSegments: Logic.durationWheelDisplaySegments(state.settings),
     preserveRotation: false,
+    equalActivitySlices: Boolean(state.equalWheelSlices),
   });
 }
 
@@ -751,6 +761,7 @@ async function requestDraw() {
       durationSegments,
       targetActivityId: result.activity.id,
       targetMinutes: result.plannedMinutes,
+      equalActivitySlices: Boolean(state.equalWheelSlices),
     });
   }
 
@@ -838,7 +849,10 @@ function finishSession() {
   });
   if (activity.category === Logic.CATEGORY_OPTIONAL) {
     state.lastOptionalActivityId = activity.id;
+  } else {
+    state.lastOptionalActivityId = null;
   }
+  state.lastActivityId = activity.id;
   state.activeSession = null;
   persistState();
   setMessage(
@@ -1028,6 +1042,7 @@ function deleteActivity(id) {
   }
   if (state.activeDraw?.activityId === id) state.activeDraw = null;
   if (state.lastOptionalActivityId === id) state.lastOptionalActivityId = null;
+  if (state.lastActivityId === id) state.lastActivityId = null;
   state.activities = state.activities.filter((item) => item.id !== id);
   persistState();
   setMessage(`« ${activity.name} » a été supprimée définitivement.`);
@@ -1189,6 +1204,7 @@ function switchView(name) {
   if (settings) {
     writeSettingsForm();
     writeSoundForm();
+    $("equalWheelSlices").checked = Boolean(state.equalWheelSlices);
     renderProfileTabs();
   }
   window.scrollTo({ top: 0, behavior: "smooth" });
@@ -1708,6 +1724,12 @@ function initEvents() {
     event.target.value = "";
   });
 
+  $("equalWheelSlices").addEventListener("change", () => {
+    state.equalWheelSlices = $("equalWheelSlices").checked;
+    persistState();
+    refreshWheelFromState();
+  });
+
   $("scheduleForm").addEventListener("submit", (event) => {
     event.preventDefault();
     const candidate = {
@@ -1835,6 +1857,7 @@ function init() {
   ensureCurrentDay();
   writeSettingsForm();
   writeSoundForm();
+  $("equalWheelSlices").checked = Boolean(state.equalWheelSlices);
   if (Wheel) Wheel.mount();
   initEvents();
   renderAll();
