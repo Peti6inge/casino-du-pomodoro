@@ -179,6 +179,40 @@
           <button type="button" id="btnNotifications" class="soft-button blue">Activer les notifications</button>
         </section>
 
+        <section id="soundsCard" class="settings-card wide">
+          <div class="card-title">
+            <span class="card-icon blue" aria-hidden="true">🔊</span>
+            <div>
+              <h2>Sons d’alerte</h2>
+              <p>Joués dans l’application à 2 min avant la fin et à l’échéance (le son système reste optionnel).</p>
+            </div>
+          </div>
+          <div class="sound-controls">
+            <div class="sound-control">
+              <div class="sound-control-head">
+                <strong>2 minutes avant la fin</strong>
+                <span id="warningSoundValue" class="sound-volume-label">75 %</span>
+              </div>
+              <div class="sound-control-row">
+                <input type="range" id="warningSoundVolume" min="0" max="100" step="1" value="75"
+                  aria-label="Volume alerte deux minutes avant" />
+                <button type="button" id="btnTestWarningSound" class="soft-button blue">Tester</button>
+              </div>
+            </div>
+            <div class="sound-control">
+              <div class="sound-control-head">
+                <strong>À la fin du temps prévu</strong>
+                <span id="endSoundValue" class="sound-volume-label">75 %</span>
+              </div>
+              <div class="sound-control-row">
+                <input type="range" id="endSoundVolume" min="0" max="100" step="1" value="75"
+                  aria-label="Volume alerte fin de session" />
+                <button type="button" id="btnTestEndSound" class="soft-button blue">Tester</button>
+              </div>
+            </div>
+          </div>
+        </section>
+
         <section class="settings-card wide">
           <div class="card-title">
             <span class="card-icon yellow" aria-hidden="true">⇄</span>
