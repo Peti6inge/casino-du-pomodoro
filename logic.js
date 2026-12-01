@@ -169,11 +169,17 @@
     return reachable;
   }
 
+  function withoutImmediateRepeat(pool, lastActivityId) {
+    if (!lastActivityId || pool.length < 2) return pool;
+    const others = pool.filter((activity) => activity.id !== lastActivityId);
+    return others.length ? others : pool;
+  }
+
   function eligibleDrawPools(
     activities,
     sessions,
     settings,
-    lastOptionalActivityId = null,
+    lastActivityId = null,
     now = new Date()
   ) {
     const day = dateKey(now);
@@ -189,12 +195,7 @@
         activity.category === CATEGORY_OPTIONAL &&
         optionalCapRemaining(activity, sessions, day) > 0
     );
-    if (optional.length > 1 && lastOptionalActivityId) {
-      const withoutLast = optional.filter(
-        (candidate) => candidate.id !== lastOptionalActivityId
-      );
-      if (withoutLast.length) optional = withoutLast;
-    }
+    optional = withoutImmediateRepeat(optional, lastActivityId);
     const totalRequired = required.reduce(
       (total, activity) => total + requiredRemaining(activity, sessions, day),
       0
@@ -207,7 +208,7 @@
       day,
       available,
       active,
-      required: urgent ? reachable : required,
+      required: withoutImmediateRepeat(urgent ? reachable : required, lastActivityId),
       optional: urgent ? [] : optional,
       totalRequired,
       urgent,
@@ -219,11 +220,13 @@
     activities,
     sessions,
     settings,
+    lastActivityId = null,
     lastOptionalActivityId = null,
     now = new Date(),
   }) {
+    const repeatBan = lastActivityId || lastOptionalActivityId;
     const { day, available, active, required, optional, totalRequired } =
-      eligibleDrawPools(activities, sessions, settings, lastOptionalActivityId, now);
+      eligibleDrawPools(activities, sessions, settings, repeatBan, now);
     if (!required.length && !optional.length) return [];
 
     let probabilityRequired = 0;
@@ -300,6 +303,7 @@
     activities,
     sessions,
     settings,
+    lastActivityId = null,
     lastOptionalActivityId = null,
     now = new Date(),
     random = Math.random,
@@ -309,8 +313,9 @@
       return { ok: false, reason: "pause", available };
     }
 
+    const repeatBan = lastActivityId || lastOptionalActivityId;
     const { day, available, active, required, optional, totalRequired, urgent, absolute } =
-      eligibleDrawPools(activities, sessions, settings, lastOptionalActivityId, now);
+      eligibleDrawPools(activities, sessions, settings, repeatBan, now);
 
     if (available <= 0) return { ok: false, reason: "day-ended", available };
     if (!required.length && !optional.length) {
@@ -338,12 +343,6 @@
       );
       remaining = requiredRemaining(activity, sessions, day);
     } else {
-      if (optional.length > 1 && lastOptionalActivityId) {
-        const withoutLast = optional.filter(
-          (candidate) => candidate.id !== lastOptionalActivityId
-        );
-        if (withoutLast.length) optional = withoutLast;
-      }
       const optionalSpent = active
         .filter((candidate) => candidate.category === CATEGORY_OPTIONAL)
         .reduce(

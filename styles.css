@@ -1295,7 +1295,19 @@ a:focus-visible {
   gap: 9px;
 }
 
-.sound-controls {
+.equal-wheel-toggle {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 0.92rem;
+  font-weight: 750;
+}
+
+.equal-wheel-toggle input {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--purple);
+}
   display: grid;
   gap: 14px;
 }

@@ -34,7 +34,7 @@ Les notifications système nécessitent `localhost` ou HTTPS.
 
 - Elles peuvent avoir un plafond quotidien, ou rester sans limite.
 - Plus une activité a déjà reçu de temps aujourd’hui, plus sa probabilité diminue.
-- Une même activité facultative ne peut pas être tirée deux fois de suite tant qu’une alternative est éligible.
+- Une même activité ne peut pas être tirée deux fois de suite, obligatoire ou facultative, tant qu’une autre activité éligible existe dans la même catégorie.
 - Un reliquat inférieur à la durée minimale peut être proposé tel quel.
 
 ### Durée et chrono
@@ -44,7 +44,7 @@ Les notifications système nécessitent `localhost` ou HTTPS.
 - La durée maximale doit être au moins égale à deux fois la durée minimale.
 - Le chrono repose sur l’heure réelle et reprend après une actualisation.
 - La clôture reste manuelle : la durée réelle arrondie à la minute est souveraine, même avant ou après l’échéance prévue.
-- Une alerte interne, et si autorisé une notification système, est envoyée deux minutes avant la fin puis à l’échéance. Deux sons intégrés à l’application accompagnent ces alertes, avec volume réglable dans les paramètres. Après l’heure prévue, le chrono affiche le dépassement et continue jusqu’à la clôture ; toute la durée réelle est enregistrée.
+- L’option « parts égales » dans les paramètres ne change que la taille visuelle des cases d’activités sur la roue.
 
 Le temps ouvrable est recalculé avec le timestamp courant à chaque tirage. La pause restante est déduite et aucun tirage ne démarre pendant la pause ou après la fin de journée.
 
