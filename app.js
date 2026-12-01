@@ -1,6 +1,7 @@
 "use strict";
 
 const Logic = window.CasinoLogic;
+const SESSION_WARNING_LEAD_MS = 2 * 60000;
 const STORAGE_KEY = "casino-du-pomodoro:v2";
 const STATE_VERSION = 3;
 const DEFAULT_SETTINGS = {
@@ -828,27 +829,40 @@ function tick() {
   const elapsed = sessionElapsedMs(state.activeSession);
   const paused = Boolean(state.activeSession.pausedAt);
   const target = state.activeSession.plannedMinutes * 60000;
-  const warningAt = Math.max(0, target - 60000);
+  const warningAt = Math.max(0, target - SESSION_WARNING_LEAD_MS);
   const remaining = Math.max(0, target - elapsed);
+  const overtime = Math.max(0, elapsed - target);
   const plannedLabel = formatFriendly(state.activeSession.plannedMinutes);
-  $("timerDisplay").textContent = formatTimer(remaining);
-  $("timerTarget").textContent = paused ? `en pause · sur ${plannedLabel}` : `sur ${plannedLabel}`;
-  $("timerRing").style.setProperty(
-    "--timer-progress",
-    `${Math.min(100, (remaining / target) * 100)}%`
-  );
+  const inOvertime = elapsed >= target;
+  $("timerStage").classList.toggle("is-overtime", inOvertime);
 
-  if (!state.activeSession.warningSent && elapsed >= warningAt && elapsed < target) {
+  if (inOvertime) {
+    $("timerDisplay").textContent = `+${formatTimer(overtime)}`;
+    $("timerTarget").textContent = paused
+      ? `en pause · +${formatFriendly(state.activeSession.plannedMinutes)} dépassé`
+      : `+${formatFriendly(Math.max(1, Math.round(overtime / 60000)))} au-delà du prévu`;
+    $("timerRing").style.setProperty("--timer-progress", "100%");
+  } else {
+    $("timerDisplay").textContent = formatTimer(remaining);
+    $("timerTarget").textContent = paused ? `en pause · sur ${plannedLabel}` : `sur ${plannedLabel}`;
+    $("timerRing").style.setProperty(
+      "--timer-progress",
+      `${Math.min(100, target ? (elapsed / target) * 100 : 0)}%`
+    );
+    $("timerMessage").textContent = "Le chrono continue tant que tu ne clôtures pas la session.";
+  }
+
+  if (!paused && !state.activeSession.warningSent && elapsed >= warningAt && elapsed < target) {
     state.activeSession.warningSent = true;
     persistState();
-    notifyUser("Plus qu’une minute", "Ta mission touche bientôt à sa fin.");
+    notifyUser("Plus que deux minutes", "Ta mission touche bientôt à sa fin.");
   }
-  if (!state.activeSession.endSent && elapsed >= target) {
+  if (!paused && !state.activeSession.endSent && elapsed >= target) {
     state.activeSession.endSent = true;
     persistState();
     notifyUser("Temps prévu écoulé", "Tu peux clôturer maintenant, ou continuer à ton rythme.");
     $("timerMessage").textContent =
-      "Temps prévu dépassé : le chrono continue jusqu’à ta clôture.";
+      "Temps prévu dépassé : le chrono continue et chaque minute comptera à la clôture.";
   }
 }
 
@@ -1050,7 +1064,7 @@ function renderNotificationStatus() {
   if (hide) return;
   const labels = {
     denied: "Notifications bloquées : les alertes internes restent actives.",
-    default: "Active-les pour être prévenu une minute avant la fin.",
+    default: "Active-les pour être prévenu deux minutes avant la fin.",
     unsupported: "Notifications système indisponibles : les alertes internes restent actives.",
   };
   $("notificationStatus").textContent = labels[permission] || labels.default;
