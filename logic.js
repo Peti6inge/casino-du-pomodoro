@@ -132,14 +132,12 @@
     if (activity.category === CATEGORY_REQUIRED) {
       const required = Math.max(0, Math.ceil(remaining));
       if (required === 0) return [];
+      // Reliquat ou temps ouvrable sous le minimum : on force la durée restante.
       if (required <= minimum || usable < minimum) return [Math.min(required, usable)];
 
       const upper = Math.min(maximum, required, usable);
-      const durations = integerRange(minimum, upper).filter((duration) => {
-        const after = required - duration;
-        return after === 0 || after >= minimum;
-      });
-      return durations.length ? durations : [upper];
+      if (upper < minimum) return [upper];
+      return integerRange(minimum, upper);
     }
 
     const capRemaining = Number.isFinite(remaining) ? Math.max(0, Math.ceil(remaining)) : Infinity;
@@ -391,8 +389,8 @@
     if (!Number.isInteger(minimum) || minimum < 1) {
       errors.push("La durée minimale doit être un nombre entier positif.");
     }
-    if (!Number.isInteger(maximum) || maximum < minimum * 2) {
-      errors.push("La durée maximale doit être au moins égale à deux fois la durée minimale.");
+    if (!Number.isInteger(maximum) || maximum < minimum) {
+      errors.push("La durée maximale doit être supérieure ou égale à la durée minimale.");
     }
     if (hasPauseSchedule(settings)) {
       const start = pauseClock(settings.pauseStart);

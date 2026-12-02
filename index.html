@@ -145,7 +145,7 @@
             <span class="card-icon purple" aria-hidden="true">◷</span>
             <div>
               <h2>Rythme de la journée</h2>
-              <p>Le maximum doit valoir au moins deux fois le minimum. Laisse la pause vide pour faire sans.</p>
+              <p>Si le temps restant tombe sous le minimum, la session prend exactement ce reliquat. Laisse la pause vide pour faire sans.</p>
             </div>
           </div>
           <div class="form-grid form-grid-schedule">
@@ -153,7 +153,7 @@
               <span class="input-with-unit"><input type="number" id="minSession" min="1" required /><span>min</span></span>
             </label>
             <label>Session maximale
-              <span class="input-with-unit"><input type="number" id="maxSession" min="2" required /><span>min</span></span>
+              <span class="input-with-unit"><input type="number" id="maxSession" min="1" required /><span>min</span></span>
             </label>
             <label>Début de pause (facultatif)
               <input type="time" id="pauseStart" />

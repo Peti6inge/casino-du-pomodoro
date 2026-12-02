@@ -40,8 +40,8 @@ Les notifications système nécessitent `localhost` ou HTTPS.
 ### Durée et chrono
 
 - Une durée prévisionnelle entière est tirée entre les limites configurées.
-- Une session obligatoire ne peut pas laisser un reliquat non nul inférieur au minimum.
-- La durée maximale doit être au moins égale à deux fois la durée minimale.
+- Un reliquat (objectif ou temps ouvrable) inférieur à la durée minimale force la durée retenue à ce reliquat.
+- La durée maximale doit être supérieure ou égale à la durée minimale.
 - Le chrono repose sur l’heure réelle et reprend après une actualisation.
 - La clôture reste manuelle : la durée réelle arrondie à la minute est souveraine, même avant ou après l’échéance prévue.
 - L’option « parts égales » dans les paramètres ne change que la taille visuelle des cases d’activités sur la roue.
