@@ -41,19 +41,31 @@ test("plafonne une progression obligatoire sans altérer la durée réelle", () 
   assert.equal(Logic.requiredRemaining(activity, sessions, "2026-11-19"), 0);
 });
 
-test("ne propose pas une durée créant un reliquat inférieur au minimum", () => {
+test("autorise une durée laissant un reliquat inférieur au minimum", () => {
   const activity = required("A", 30);
   const valid = Logic.validPlannedDurations(activity, 30, 100, {
     ...settings,
-    minSession: 10,
+    minSession: 20,
     maxSession: 25,
   });
-  assert.deepEqual(valid, [10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]);
+  assert.deepEqual(valid, [20, 21, 22, 23, 24, 25]);
 });
 
-test("autorise un reliquat terminal sous le minimum", () => {
+test("force la durée au reliquat lorsqu'il tombe sous le minimum", () => {
   const activity = required("A", 7);
   assert.deepEqual(Logic.validPlannedDurations(activity, 7, 100, settings), [7]);
+});
+
+test("force la durée au temps ouvrable restant sous le minimum", () => {
+  const activity = required("A", 40);
+  assert.deepEqual(
+    Logic.validPlannedDurations(activity, 40, 8, {
+      ...settings,
+      minSession: 20,
+      maxSession: 25,
+    }),
+    [8]
+  );
 });
 
 test("plafonne une facultative à son reliquat même sous le minimum", () => {
@@ -293,11 +305,20 @@ test("répartit les durées de façon uniforme sur la roue extérieure", () => {
   assert.ok(segments.every((segment) => Math.abs(segment.probability - share) < 0.0001));
 });
 
-test("rejette un maximum inférieur au double du minimum", () => {
+test("accepte un maximum inférieur au double du minimum", () => {
   const errors = Logic.validateSettings({
     ...settings,
     minSession: 20,
     maxSession: 25,
   });
-  assert.match(errors.join(" "), /deux fois/);
+  assert.equal(errors.length, 0);
+});
+
+test("rejette un maximum inférieur au minimum", () => {
+  const errors = Logic.validateSettings({
+    ...settings,
+    minSession: 20,
+    maxSession: 15,
+  });
+  assert.match(errors.join(" "), /supérieure ou égale/);
 });

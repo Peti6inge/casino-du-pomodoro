@@ -1344,7 +1344,7 @@ function writeSettingsForm() {
   $("pauseStart").value = state.settings.pauseStart;
   $("pauseEnd").value = state.settings.pauseEnd;
   $("dayEnd").value = state.settings.dayEnd;
-  $("maxSession").min = state.settings.minSession * 2;
+  $("maxSession").min = Math.max(1, state.settings.minSession);
 }
 
 function switchView(name) {
@@ -1908,7 +1908,7 @@ function initEvents() {
   });
 
   $("minSession").addEventListener("input", () => {
-    $("maxSession").min = Math.max(2, Number($("minSession").value) * 2);
+    $("maxSession").min = Math.max(1, Number($("minSession").value) || 1);
   });
 
   $("warningSoundVolume").addEventListener("input", () => {
